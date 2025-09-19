@@ -12,6 +12,9 @@
 
 PSP_MODULE_INFO("SystemControl", 0x3007, 1, 0);
 
+#define sceSysconReadScratchPad sceSyscon_driver_EB277C88
+#define sceSysconWriteScratchPad sceSyscon_driver_65EB6096
+
 extern int sceKernelCreateThreadPatched(char *name, void *entry, int priority, int stackSize, int attr, SceKernelThreadOptParam *param);
 extern int sceKernelStartThreadPatched(SceUID thid, SceSize arglen, void *argp);
 extern int doLinkLibEntriesPatched(SceLibraryStubTable *imports, SceSize size, int user);
@@ -23,6 +26,31 @@ void ClearCaches()
 {
 	sceKernelDcacheWBinvAll();
 	sceKernelIcacheClearAll();
+}
+
+// 1.00 retail ipl expects power resume function to be obfuscated
+int sceSysconWriteScratchPadPatched(unsigned int dest, void *src, unsigned int size)
+{
+	unsigned int resume_addr;
+	unsigned char scratchPadData[8];
+	unsigned int sha1Digest[5];
+
+	resume_addr = *(unsigned int *)src;
+
+	sceSysconReadScratchPad(0x10, &scratchPadData, sizeof(scratchPadData));
+	sceKernelUtilsSha1Digest(scratchPadData, sizeof(scratchPadData), sha1Digest);
+
+	//xor with fuse id
+	sha1Digest[0] = sha1Digest[0] ^ *(unsigned int *)0xbc100090;
+	sha1Digest[1] = sha1Digest[1] ^ *(unsigned int *)0xbc100094;
+	
+	sceKernelUtilsSha1Digest(sha1Digest, sizeof(sha1Digest), sha1Digest);
+	resume_addr = (resume_addr ^ sha1Digest[0] ^ sha1Digest[1] ^ 
+						sha1Digest[2] ^ sha1Digest[3] ^ sha1Digest[4]);
+	
+	int res = sceSysconWriteScratchPad(dest, &resume_addr, sizeof(resume_addr));
+
+	return res;
 }
 
 int sceKernelRebootBeforeForUserPatched(int a0)
@@ -67,6 +95,13 @@ void PatchSceModuleManager(void)
 	MAKE_JUMP(mod->text_addr + 0x46c4, sceKernelStartThreadPatched);
 }
 
+void PatchScePowerService(void)
+{
+	SceModule *mod = sceKernelFindModuleByName("scePower_Service");
+
+	MAKE_CALL(mod->text_addr + 0x1054, sceSysconWriteScratchPadPatched);
+}
+
 int OnModuleStart(SceModule *mod)
 {
 	char *moduleName = mod->modname;
@@ -84,6 +119,7 @@ int module_start(SceSize args, void *argp)
 	PatchSceLoaderCoreI();
 	PatchSceLoadExec();
 	PatchSceModuleManager();
+	PatchScePowerService();
 	sctrlHENSetStartModuleHandler(OnModuleStart);
 
 	ClearCaches();
