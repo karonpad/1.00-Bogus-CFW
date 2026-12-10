@@ -54,12 +54,15 @@ jobs:
 
       - name: Build VSHControl
         run: make -C vshctrl
-
+        
       - name: Build VSHMain
         run: |
           sed -i 's/-mno-crt0//g' vshmain/Makefile
 
           sed -i '/^LIBS[[:space:]]*=/c\LIBS = -Wl,--start-group -lpspsdk -lpspkernel -lc -Wl,--end-group' vshmain/Makefile
+
+          sed -i 's/pspSdkInstallNoDeviceCheckPatch();/\/\* Disabled for PPSSPP \*\//' vshmain/main.c
+          sed -i 's/pspSdkInstallNoPlainModuleCheckPatch();/\/\* Disabled for PPSSPP \*\//' vshmain/main.c
 
           make -C vshmain release
 
