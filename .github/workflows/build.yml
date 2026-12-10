@@ -15,6 +15,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Normalize line endings
+        run: |
+          find . -type f \
+            \( -name Makefile -o -name '*.mak' \) \
+            -exec sed -i 's/\r$//' {} +
+
       - name: Apply compatibility fixes
         run: |
           psp-gcc --version
@@ -37,6 +43,8 @@ jobs:
           EOF
 
           sed -i '/^OBJS[[:space:]]*=/s/$/ syscon_imports.o/' systemctrl/Makefile
+
+          cat systemctrl/Makefile
 
       - name: Build RebootEx
         run: make -C rebootex
