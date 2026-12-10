@@ -56,7 +56,9 @@ jobs:
         run: make -C vshctrl
 
       - name: Build VSHMain
-        run: make -C vshmain release
+        run: |
+          sed -i 's/-mno-crt0//g' vshmain/Makefile
+          make -C vshmain release
 
       - name: Build Flasher
         run: make -C flasher
