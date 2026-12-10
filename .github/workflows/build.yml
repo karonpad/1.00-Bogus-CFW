@@ -1,3 +1,4 @@
+
 name: Build 1.00 Bogus CFW
 
 on:
@@ -14,6 +15,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Apply compatibility fixes
+        run: |
+          psp-gcc --version
+
+          sed -i '1i#include <string.h>' rebootex/main.c
+
+          find . -name Makefile -exec sed -i \
+            '/^include.*build\.mak/i CFLAGS += -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=incompatible-pointer-types' {} \;
+
+          sed -i '1iCFLAGS += -Wno-error=int-conversion' rebootex/Makefile
+
       - name: Build CFW
         run: |
           make -C rebootex
@@ -27,9 +39,7 @@ jobs:
         with:
           name: 1.00-Bogus-CFW
           path: |
-            flasher/EBOOT.PBP
-            rebootex/rebootex.bin
-            systemctrl/systemctrl.prx
-            vshctrl/vshctrl.prx
-            vshmain/vshmain.prx
+            **/*.PBP
+            **/*.prx
+            **/rebootex.bin
           if-no-files-found: error
