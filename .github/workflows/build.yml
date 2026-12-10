@@ -58,7 +58,11 @@ jobs:
       - name: Build VSHMain
         run: |
           sed -i 's/-mno-crt0//g' vshmain/Makefile
+
+          sed -i '/^LIBS[[:space:]]*=/c\LIBS = -Wl,--start-group -lpspsdk -lpspkernel -lc -Wl,--end-group' vshmain/Makefile
+
           make -C vshmain release
+
 
       - name: Build Flasher
         run: make -C flasher
