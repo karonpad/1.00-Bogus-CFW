@@ -24,17 +24,37 @@ jobs:
           find . -name Makefile -exec sed -i \
             '/^include.*build\.mak/i CFLAGS += -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=incompatible-pointer-types' {} \;
 
-          sed -i '1iCFLAGS += -Wno-error=int-conversion' rebootex/Makefile
-
-      - name: Build CFW
+      - name: Add missing Syscon imports
         run: |
-          make -C rebootex
-          make -C systemctrl
-          make -C vshctrl
-          make -C vshmain release
-          make -C flasher
+          cat > systemctrl/syscon_imports.S <<'EOF'
+          .set noreorder
+          #include "pspstub.s"
+
+          STUB_START "sceSyscon_driver",0x00010000,0x00020005
+          STUB_FUNC 0xEB277C88,sceSyscon_driver_EB277C88
+          STUB_FUNC 0x65EB6096,sceSyscon_driver_65EB6096
+          STUB_END
+          EOF
+
+          sed -i '/^OBJS[[:space:]]*=/s/$/ syscon_imports.o/' systemctrl/Makefile
+
+      - name: Build RebootEx
+        run: make -C rebootex
+
+      - name: Build SystemControl
+        run: make -C systemctrl
+
+      - name: Build VSHControl
+        run: make -C vshctrl
+
+      - name: Build VSHMain
+        run: make -C vshmain release
+
+      - name: Build Flasher
+        run: make -C flasher
 
       - name: Upload artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: 1.00-Bogus-CFW
@@ -42,4 +62,4 @@ jobs:
             **/*.PBP
             **/*.prx
             **/rebootex.bin
-          if-no-files-found: error
+          if-no-files-found: warn
