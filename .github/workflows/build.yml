@@ -1,0 +1,35 @@
+name: Build 1.00 Bogus CFW
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    container:
+      image: pspdev/pspdev:latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build CFW
+        run: |
+          make -C rebootex
+          make -C systemctrl
+          make -C vshctrl
+          make -C vshmain release
+          make -C flasher
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1.00-Bogus-CFW
+          path: |
+            flasher/EBOOT.PBP
+            rebootex/rebootex.bin
+            systemctrl/systemctrl.prx
+            vshctrl/vshctrl.prx
+            vshmain/vshmain.prx
+          if-no-files-found: error
